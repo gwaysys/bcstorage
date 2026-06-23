@@ -143,6 +143,7 @@ func (auth *AuthClient) ChangePasswd(ctx context.Context, newPasswd string) ([]b
 
 // get a temp auth token of file for operating
 // the grant == "a", the token WILL NOT BE expiress, and read only, so it can be public(NEED CONFIRM).
+// use the user token set then the token parameter is set, or the server generated.
 // exp -- expire after 'exp' minutes, 0 default to 60 minute
 // return the auth token
 func (auth *AuthClient) NewFileToken(ctx context.Context, path, grant, token string, exp int) ([]byte, error) {
