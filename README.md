@@ -38,7 +38,7 @@ bctorage download --token=$write_token [local path] [remote path] # using the de
 Files with a valid read token can also be served by content hash:
 
 ```
-GET /res/<sha256>     # sha256 of the file content, 64 lowercase hex chars
+GET /ref/<sha256>     # sha256 of the file content, 64 lowercase hex chars
 ```
 
 - The hash is looked up in the token store (`_token.<sha256>`); create it with

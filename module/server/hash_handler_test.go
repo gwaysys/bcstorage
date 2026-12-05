@@ -16,7 +16,7 @@ func sha256Hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// TestHashAccess 覆盖 /res/<sha256> 直链：授权可读、无授权/过期/目录/错误前缀均拒绝。
+// TestHashAccess 覆盖 /ref/<sha256> 直链：授权可读、无授权/过期/目录/错误前缀均拒绝。
 func TestHashAccess(t *testing.T) {
 	root := t.TempDir()
 	dataPath := filepath.Join(root, "data")
@@ -52,14 +52,14 @@ func TestHashAccess(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"authorized", "/res/" + fileToken, 200, string(content)},
-		{"authorized-upper", "/res/" + stringsUpper(fileToken), 200, string(content)},
-		{"unknown", "/res/" + sha256Hex("nope"), 401, "unauth"},
-		{"expired", "/res/" + expiredToken, 401, "unauth"},
-		{"dir", "/res/" + dirToken, 404, "Not found"},
+		{"authorized", "/ref/" + fileToken, 200, string(content)},
+		{"authorized-upper", "/ref/" + stringsUpper(fileToken), 200, string(content)},
+		{"unknown", "/ref/" + sha256Hex("nope"), 401, "unauth"},
+		{"expired", "/ref/" + expiredToken, 401, "unauth"},
+		{"dir", "/ref/" + dirToken, 404, "Not found"},
 		{"bad-prefix", "/" + fileToken, 404, "Not found"},
-		{"bad-format", "/res/" + fileToken + "x", 404, "Not found"},
-		{"non-hex", "/res/" + repeatChar('z', 64), 404, "Not found"},
+		{"bad-format", "/ref/" + fileToken + "x", 404, "Not found"},
+		{"non-hex", "/ref/" + repeatChar('z', 64), 404, "Not found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestHashAccess(t *testing.T) {
 	}
 
 	// OPTIONS 预检不进入 hash 分支。
-	req := httptest.NewRequest(http.MethodOptions, "/res/"+fileToken, nil)
+	req := httptest.NewRequest(http.MethodOptions, "/ref/"+fileToken, nil)
 	rec := httptest.NewRecorder()
 	_fileHandler.ServeHTTP(rec, req)
 	if rec.Code != 200 || rec.Body.String() != "OK" {

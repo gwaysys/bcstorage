@@ -214,7 +214,7 @@ func (h *FileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeMsg(w, 404, "Not found")
 }
 
-const hashPathPrefix = "/res/"
+const hashPathPrefix = "/ref/"
 
 // hashOfPath parses "/res/<sha256>" and reports whether the path is a content-hash link.
 func hashOfPath(p string) (string, bool) {

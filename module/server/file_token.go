@@ -39,6 +39,7 @@ func NewFileToken(userSpace, filePath, grant string, exp time.Time) (*FileToken,
 	}
 	return &FileToken{
 		_space:    userSpace,
+		_file:     filePath,
 		absSpace:  absSpacePath,
 		absFile:   absFilePath,
 		grant:     grant,
