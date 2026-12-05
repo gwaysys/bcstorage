@@ -33,6 +33,19 @@ Download from bcstorage
 bctorage download --token=$write_token [local path] [remote path] # using the default --user --passwd
 ```
 
+# Content-addressed read URL
+
+Files with a valid read token can also be served by content hash:
+
+```
+GET /res/<sha256>     # sha256 of the file content, 64 lowercase hex chars
+```
+
+- The hash is looked up in the token store (`_token.<sha256>`); create it with
+  `POST /sys/file/token?path=<remote path>&grant=a&exp=0&token=<sha256>`.
+- No record / expired record -> `401 unauth`; directories -> `404 Not found`.
+- The response is served by `http.ServeFile`, so CORS/Range/Content-Type/Last-Modified behave as `/file/read`.
+
 # Go client SDK
 
 
@@ -57,7 +70,7 @@ func main() {
 		cctx.String("user"),
 		cctx.String("passwd"),
 	)
-	newToken, err := ac.NewFileToken(ctx, authFile, cctx.String("kind"), cctx.Int("exp"))
+	newToken, err := ac.NewFileToken(ctx, authFile, cctx.String("kind"), cctx.String("token"), cctx.Int("exp"))
 	if err != nil {
 		panic(err)
 	}

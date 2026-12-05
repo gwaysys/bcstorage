@@ -4,6 +4,8 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -196,17 +198,60 @@ func (h *FileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// route handler
-	handle, ok := fileHandles[r.URL.Path]
-	if !ok {
-		writeMsg(w, 404, "Not found")
+	if handle, ok := fileHandles[r.URL.Path]; ok {
+		if err := handle(w, r); err != nil {
+			writeMsg(w, 500, err.Error())
+		}
 		return
 	}
 
-	if err := handle(w, r); err != nil {
-		writeMsg(w, 500, err.Error())
+	// sha256 direct access: /res/<sha256>, the hash is the auth token.
+	if token, ok := hashOfPath(r.URL.Path); ok {
+		h.serveHash(w, r, token)
 		return
 	}
+
+	writeMsg(w, 404, "Not found")
 }
+
+const hashPathPrefix = "/res/"
+
+// hashOfPath parses "/res/<sha256>" and reports whether the path is a content-hash link.
+func hashOfPath(p string) (string, bool) {
+	if len(p) != len(hashPathPrefix)+64 || p[:len(hashPathPrefix)] != hashPathPrefix {
+		return "", false
+	}
+	id := p[len(hashPathPrefix):]
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if c >= 'A' && c <= 'F' {
+			c += 'a' - 'A'
+		}
+		if c < '0' || c > '9' {
+			if c < 'a' || c > 'f' {
+				return "", false
+			}
+		}
+	}
+	return strings.ToLower(id), true
+}
+
+// serveHash serves the file authorized by the sha256 token.
+// Unknown or expired tokens are rejected; only regular files are served.
+func (h *FileHandler) serveHash(w http.ResponseWriter, r *http.Request, token string) {
+	target, _, err := h.VerifyToken("", token)
+	if err != nil {
+		writeMsg(w, 401, "unauth")
+		return
+	}
+	st, err := os.Stat(target)
+	if err != nil || !st.Mode().IsRegular() {
+		writeMsg(w, 404, "Not found")
+		return
+	}
+	http.ServeFile(w, r, target)
+}
+
 
 var fileHandles = map[string]HandleFunc{}
 
