@@ -8,7 +8,6 @@ export PRJ_ROOT=`pwd`
 export PRJ_NAME="bcstorage"
 export GOBIN=$PRJ_ROOT/bin
 export GO111MODULE=on
-export GOEXPERIMENT=jsonv2
 
 # Setting directory of sup [command] all, split with space for multiply directory.
 export BUILD_ALL_PATH="$PRJ_ROOT"

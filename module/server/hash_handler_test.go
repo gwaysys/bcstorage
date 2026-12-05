@@ -18,27 +18,21 @@ func sha256Hex(s string) string {
 
 // TestHashAccess 覆盖 /ref/<sha256> 直链：授权可读、无授权/过期/目录/错误前缀均拒绝。
 func TestHashAccess(t *testing.T) {
-	root := t.TempDir()
-	dataPath := filepath.Join(root, "data")
-	cfgPath := filepath.Join(root, "cfg")
-	if err := InitAll(dataPath, cfgPath); err != nil {
-		t.Fatalf("InitAll: %v", err)
-	}
-	spaceDir := filepath.Join(dataPath, "admin")
+	spaceDir := filepath.Join(_dataPath, "admin")
 	if err := os.MkdirAll(spaceDir, 0755); err != nil {
 		t.Fatalf("mkdir space: %v", err)
 	}
 	content := []byte("hello hash")
-	if err := os.WriteFile(filepath.Join(spaceDir, "hello.txt"), content, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(spaceDir, "hash-hello.txt"), content, 0644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
 
 	fileToken := sha256Hex("file-1")
-	if err := _fileHandler.AddToken("admin", "hello.txt", fileToken, FILE_TOKEN_GRANT_ALL, time.Time{}); err != nil {
+	if err := _fileHandler.AddToken("admin", "hash-hello.txt", fileToken, FILE_TOKEN_GRANT_ALL, time.Time{}); err != nil {
 		t.Fatalf("AddToken file: %v", err)
 	}
 	expiredToken := sha256Hex("expired")
-	if err := _fileHandler.AddToken("admin", "hello.txt", expiredToken, "", time.Now().Add(-time.Minute)); err != nil {
+	if err := _fileHandler.AddToken("admin", "hash-hello.txt", expiredToken, "", time.Now().Add(-time.Minute)); err != nil {
 		t.Fatalf("AddToken expired: %v", err)
 	}
 	dirToken := sha256Hex("dir")

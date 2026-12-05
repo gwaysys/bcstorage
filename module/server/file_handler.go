@@ -1,7 +1,7 @@
 package server
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -192,6 +192,7 @@ func (h *FileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Cors
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Add("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
+	w.Header().Set("Access-Control-Expose-Headers", "X-Bcs-Sha256, X-Bcs-Ref")
 	if r.Method == "OPTIONS" {
 		writeMsg(w, 200, "OK")
 		return

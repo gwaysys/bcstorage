@@ -1,7 +1,7 @@
 package server
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 
 	"github.com/gwaylib/errors"

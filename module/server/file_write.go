@@ -2,12 +2,14 @@ package server
 
 import (
 	"crypto/sha1"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gwaylib/errors"
@@ -19,7 +21,7 @@ func init() {
 }
 
 func writeHandler(w http.ResponseWriter, r *http.Request) error {
-	authedTarget, _, err := _fileHandler.authWrite(r)
+	authedTarget, fAuth, err := _fileHandler.authWrite(r)
 	if err != nil {
 		return writeMsg(w, 401, errors.As(err).Code())
 	}
@@ -63,7 +65,8 @@ func writeHandler(w http.ResponseWriter, r *http.Request) error {
 	}
 	log.Infof("Upload file %s, offset:%d, size:%d, from %s", to, pos, size, r.RemoteAddr)
 
-	written, err := io.Copy(toFile, uploader)
+	hasher := sha256.New()
+	written, err := io.Copy(io.MultiWriter(toFile, hasher), uploader)
 	if err != nil {
 		toFile.Close()
 		log.Warn(errors.As(err))
@@ -75,6 +78,22 @@ func writeHandler(w http.ResponseWriter, r *http.Request) error {
 
 	if written < size {
 		return writeMsg(w, 201, fmt.Sprintf("upload size(%d) not match written size(%d)", size, written))
+	}
+
+	// 内容寻址：写入成功后默认计算 sha256、签发只读授权，并给出 /ref/<sha256>。
+	if pos == 0 {
+		sum := fmt.Sprintf("%x", hasher.Sum(nil))
+		w.Header().Set("X-Bcs-Sha256", sum)
+		rel := to
+		if v, err := filepath.Rel(fAuth.absSpace, to); err == nil {
+			rel = v
+		}
+		err := _fileHandler.AddToken(fAuth._space, rel, sum, FILE_TOKEN_GRANT_ALL, time.Time{})
+		if err != nil && !strings.Contains(err.Error(), "already used") {
+			log.Warn(errors.As(err, rel))
+		} else {
+			w.Header().Set("X-Bcs-Ref", "/ref/"+sum)
+		}
 	}
 
 	msg := "success"

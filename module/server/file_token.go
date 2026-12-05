@@ -1,9 +1,7 @@
 package server
 
 import (
-	"bytes"
-	"encoding/json/jsontext"
-	"io"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"time"
@@ -73,53 +71,25 @@ func (f *FileToken) InAuthPath(file string) (string, bool) {
 	return absPath, true
 }
 
+// tokenJSON 是 FileToken 的落库表示；字段名保持与旧版本一致。
+type tokenJSON struct {
+	Space string `json:"_space,omitempty"`
+	File  string `json:"_file,omitempty"`
+	Grant string `json:"grant,omitempty"`
+	Exp   int64  `json:"exp,omitempty"`
+}
+
 func (f *FileToken) UnmarshalJSON(input []byte) error {
-	in := bytes.NewReader(input)
-	dec := jsontext.NewDecoder(in)
-	var _space, _file, grant string
+	var v tokenJSON
+	if err := json.Unmarshal(input, &v); err != nil {
+		return errors.As(err)
+	}
 	var expire time.Time
-	for {
-		// Read a token from the input.
-		tok, err := dec.ReadToken()
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			return errors.As(err)
-		}
-		if tok.Kind() != '"' {
-			continue
-		}
-		switch tok.String() {
-		case "_space":
-			val, err := dec.ReadToken()
-			if err != nil {
-				return errors.As(err)
-			}
-			_space = val.String()
-		case "_file":
-			val, err := dec.ReadToken()
-			if err != nil {
-				return errors.As(err)
-			}
-			_file = val.String()
-		case "grant":
-			val, err := dec.ReadToken()
-			if err != nil {
-				return errors.As(err)
-			}
-			grant = val.String()
-		case "exp":
-			val, err := dec.ReadToken()
-			if err != nil {
-				return errors.As(err)
-			}
-			unixSec := val.Int()
-			expire = time.Unix(unixSec, 0)
-		}
+	if v.Exp != 0 {
+		expire = time.Unix(v.Exp, 0)
 	}
 	// fix abs when abs path changed
-	nf, err := NewFileToken(_space, _file, grant, expire)
+	nf, err := NewFileToken(v.Space, v.File, v.Grant, expire)
 	if err != nil {
 		return errors.As(err)
 	}
@@ -129,45 +99,9 @@ func (f *FileToken) UnmarshalJSON(input []byte) error {
 
 // json serial
 func (f *FileToken) MarshalJSON() ([]byte, error) {
-	out := &bytes.Buffer{}
-	enc := jsontext.NewEncoder(out, jsontext.Multiline(true)) // expand for readability
-	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
-		return nil, errors.As(err)
+	v := tokenJSON{Space: f._space, File: f._file, Grant: f.grant}
+	if !f.expiredAt.IsZero() {
+		v.Exp = f.expiredAt.Unix()
 	}
-	if len(f._space) > 0 {
-		if err := enc.WriteToken(jsontext.String("_space")); err != nil {
-			return nil, errors.As(err)
-		}
-		if err := enc.WriteToken(jsontext.String(f._space)); err != nil {
-			return nil, errors.As(err)
-		}
-	}
-	if len(f._file) > 0 {
-		if err := enc.WriteToken(jsontext.String("_file")); err != nil {
-			return nil, errors.As(err)
-		}
-		if err := enc.WriteToken(jsontext.String(f._file)); err != nil {
-			return nil, errors.As(err)
-		}
-	}
-	if len(f.grant) > 0 {
-		if err := enc.WriteToken(jsontext.String("grant")); err != nil {
-			return nil, errors.As(err)
-		}
-		if err := enc.WriteToken(jsontext.String(f.grant)); err != nil {
-			return nil, errors.As(err)
-		}
-	}
-	if f.expiredAt.Unix() != 0 {
-		if err := enc.WriteToken(jsontext.String("exp")); err != nil {
-			return nil, errors.As(err)
-		}
-		if err := enc.WriteToken(jsontext.Int(f.expiredAt.Unix())); err != nil {
-			return nil, errors.As(err)
-		}
-	}
-	if err := enc.WriteToken(jsontext.EndObject); err != nil {
-		return nil, errors.As(err)
-	}
-	return out.Bytes(), nil
+	return json.Marshal(v)
 }

@@ -45,6 +45,10 @@ GET /ref/<sha256>     # sha256 of the file content, 64 lowercase hex chars
   `POST /sys/file/token?path=<remote path>&grant=a&exp=0&token=<sha256>`.
 - No record / expired record -> `401 unauth`; directories -> `404 Not found`.
 - The response is served by `http.ServeFile`, so CORS/Range/Content-Type/Last-Modified behave as `/file/read`.
+- A successful `/file/write` automatically computes the content sha256 and creates the
+  read-only token, returning `X-Bcs-Sha256` and `X-Bcs-Ref: /ref/<sha256>` headers
+  (`Access-Control-Expose-Headers` is set, so browser clients can read them).
+  Partial writes (`pos>0`) skip this step.
 
 # Go client SDK
 

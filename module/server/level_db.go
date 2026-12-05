@@ -1,7 +1,7 @@
 package server
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 
